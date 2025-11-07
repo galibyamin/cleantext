@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Symbol Remover — Lightweight Live</title>
+<style>
+  /* Minimal, lightweight styles */
+  :root { --b:#111827; --c:#1f2937; --t:#e5e7eb; --mut:#9ca3af; --accent:#6366f1; }
+  *{box-sizing:border-box} body{margin:0;background:linear-gradient(180deg,#0b1021 0%,#0d1330 100%);color:var(--t);font:14px/1.5 system-ui,Segoe UI,Roboto,Inter,Arial,sans-serif;padding:16px}
+  .container{max-width:1100px;margin:0 auto}
+  h1{margin:0 0 4px;font-size:22px} .sub{color:var(--mut);margin:0 0 12px}
+  .grid{display:grid;gap:12px} @media(min-width:900px){.grid{grid-template-columns:1fr 1fr}}
+  .card{background:rgba(20,27,52,.75);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px;backdrop-filter:blur(6px)}
+  textarea{width:100%;min-height:280px;border:1px solid rgba(255,255,255,.12);background:#0e1533;color:var(--t);border-radius:10px;padding:10px;font:13px/1.5 ui-monospace,Consolas,monospace;resize:vertical}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .spacer{flex:1}
+  .btn{appearance:none;border:1px solid rgba(255,255,255,.12);background:#121a3a;color:var(--t);padding:8px 12px;border-radius:10px;cursor:pointer}
+  .btn.primary{background:var(--accent);border:none;color:#0a1025}
+  .btn:hover{transform:translateY(-1px)}
+  .counter{font-size:12px;color:var(--mut)}
+  .grid-opts{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-top:10px}
+  label{display:flex;gap:8px;align-items:center;cursor:pointer;color:#cbd5e1;font-size:13px}
+  .info{font-size:12px;color:var(--mut);margin-top:6px}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🔧 AI Symbol Remover (Live)</h1>
+  <p class="sub">Lightweight, saves your settings, processes as you type. Hyphens ( - – — ) → space; commas removed.</p>
+
+  <div class="card" style="margin-bottom:12px">
+    <div class="row" style="margin-bottom:6px">
+      <strong>Options</strong>
+      <div class="spacer"></div>
+      <button class="btn" id="selectAllBtn">Select All</button>
+      <button class="btn" id="deselectAllBtn">Deselect All</button>
+    </div>
+
+    <div class="grid-opts" id="options">
+      <label><input type="checkbox" id="comma" checked> Commas (,)</label>
+      <label><input type="checkbox" id="hyphen" checked> Hyphens (- → space)</label>
+      <label><input type="checkbox" id="emdash" checked> Em Dashes (— → space)</label>
+      <label><input type="checkbox" id="endash" checked> En Dashes (– → space)</label>
+      <label><input type="checkbox" id="semicolon"> Semicolons (;)</label>
+      <label><input type="checkbox" id="colon"> Colons (:)</label>
+      <label><input type="checkbox" id="period"> Periods (.)</label>
+      <label><input type="checkbox" id="quote"> Quotation Marks (" )</label>
+      <label><input type="checkbox" id="smartquote"> Smart Quotes (“ ” ‘ ’)</label>
+      <label><input type="checkbox" id="apostrophe"> Apostrophes (')</label>
+      <label><input type="checkbox" id="parenthesis"> Parentheses ( )</label>
+      <label><input type="checkbox" id="bracket"> Brackets [ ] { }</label>
+      <label><input type="checkbox" id="ellipsis"> Ellipsis (… / ...)</label>
+      <label><input type="checkbox" id="exclamation"> Exclamation (!)</label>
+      <label><input type="checkbox" id="question"> Question (?)</label>
+      <label><input type="checkbox" id="slash"> Slashes (/ \)</label>
+      <label><input type="checkbox" id="preserveLines"> Preserve line breaks</label>
+      <label><input type="checkbox" id="collapseSpaces" checked> Collapse spaces</label>
+      <label><input type="checkbox" id="trimEdges" checked> Trim edges</label>
+      <label><input type="checkbox" id="rmAI"> Remove standalone “AI”</label>
+    </div>
+
+    <div style="margin-top:8px">
+      <div class="info">Extra symbols/strings to remove (space-separated, saved):</div>
+      <input id="extra" type="text" placeholder="e.g. ® ™ © 🤖 🧠" style="width:100%;padding:8px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:#0e1533;color:#e5e7eb">
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="row" style="margin-bottom:6px">
+        <button class="btn" id="pasteBtn">Paste</button>
+        <button class="btn" id="clearBtn">Clear</button>
+        <div class="spacer"></div>
+        <span class="counter" id="inCount">0 chars</span>
+      </div>
+      <textarea id="input" placeholder="Paste or type here…"></textarea>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:6px">
+        <button class="btn primary" id="processBtn">Remove Symbols</button>
+        <button class="btn" id="copyBtn">Copy</button>
+        <div class="spacer"></div>
+        <span class="counter"><span id="removedCount">0</span> removed · <span id="outCount">0</span> final</span>
+      </div>
+      <textarea id="output" placeholder="Your cleaned text will appear here…" readonly></textarea>
+      <div class="info">Rules: commas removed · hyphens/dashes → space · extras removed · optional: preserve line breaks / collapse spaces / trim.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Elements
+  const byId = id => document.getElementById(id);
+  const input = byId('input'), output = byId('output');
+  const inCount = byId('inCount'), outCount = byId('outCount'), removedCount = byId('removedCount');
+  const pasteBtn = byId('pasteBtn'), clearBtn = byId('clearBtn'), copyBtn = byId('copyBtn'), processBtn = byId('processBtn');
+  const optionsWrap = byId('options'), selectAllBtn = byId('selectAllBtn'), deselectAllBtn = byId('deselectAllBtn');
+  const extra = byId('extra');
+
+  // Option refs
+  const ids = [
+    'comma','hyphen','emdash','endash','semicolon','colon','period','quote','smartquote','apostrophe',
+    'parenthesis','bracket','ellipsis','exclamation','question','slash','preserveLines','collapseSpaces','trimEdges','rmAI'
+  ];
+  const opts = Object.fromEntries(ids.map(id => [id, byId(id)]));
+
+  // Persistence
+  const KEY = 'ai_symbol_remover_light_live_v1';
+  const defaults = {
+    comma:true, hyphen:true, emdash:true, endash:true, semicolon:false, colon:false, period:false,
+    quote:false, smartquote:false, apostrophe:false, parenthesis:false, bracket:false, ellipsis:false,
+    exclamation:false, question:false, slash:false, preserveLines:false, collapseSpaces:true, trimEdges:true, rmAI:false, extra:''
+  };
+  function saveState(){
+    const data = Object.fromEntries(ids.map(id => [id, !!opts[id].checked]));
+    data.extra = extra.value || '';
+    localStorage.setItem(KEY, JSON.stringify(data));
+  }
+  function loadState(){
+    try{
+      const raw = JSON.parse(localStorage.getItem(KEY)||'{}');
+      const state = Object.assign({}, defaults, raw);
+      ids.forEach(id => { opts[id].checked = !!state[id]; });
+      extra.value = state.extra || '';
+    }catch(e){}
+  }
+
+  // Utils
+  const escReg = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  function process(str){
+    let t = str;
+
+    // remove ellipsis first
+    if (opts.ellipsis.checked){ t = t.replace(/…/g,''); t = t.replace(/\.\.\./g,''); }
+
+    // dash/hyphen handling → space (gap)
+    if (opts.hyphen.checked)  t = t.replace(/-/g,' ');
+    if (opts.emdash.checked)  t = t.replace(/—/g,' ');
+    if (opts.endash.checked)  t = t.replace(/–/g,' ');
+
+    // punctuation removal
+    if (opts.comma.checked)      t = t.replace(/[,，٬،﹐]/g,'');
+    if (opts.semicolon.checked)  t = t.replace(/;/g,'');
+    if (opts.colon.checked)      t = t.replace(/:/g,'');
+    if (opts.period.checked)     t = t.replace(/\./g,'');
+    if (opts.quote.checked)      t = t.replace(/"/g,'');
+    if (opts.smartquote.checked) t = t.replace(/[“”‘’]/g,'');
+    if (opts.apostrophe.checked) t = t.replace(/'/g,'');
+    if (opts.parenthesis.checked){ t = t.replace(/\(/g,''); t = t.replace(/\)/g,''); }
+    if (opts.bracket.checked){ t = t.replace(/\[/g,''); t = t.replace(/\]/g,''); t = t.replace(/\{/g,''); t = t.replace(/\}/g,''); }
+    if (opts.exclamation.checked) t = t.replace(/!/g,'');
+    if (opts.question.checked)    t = t.replace(/\?/g,'');
+    if (opts.slash.checked){ t = t.replace(/\//g,''); t = t.replace(/\\/g,''); }
+
+    // extra tokens
+    const tokens = (extra.value||'').trim().split(/\s+/).filter(Boolean);
+    for(const tok of tokens){ t = t.replace(new RegExp(escReg(tok),'g'), ''); }
+
+    // remove standalone "AI" (optional)
+    if (opts.rmAI.checked) t = t.replace(/\bai\b/gi, '');
+
+    // whitespace handling
+    if (opts.preserveLines.checked){
+      // Keep line breaks, tidy per-line
+      t = t.split(/\r?\n/).map(line => {
+        if (opts.collapseSpaces.checked) line = line.replace(/[ \t]+/g,' ');
+        if (opts.trimEdges.checked) line = line.trim();
+        return line;
+      }).join('\n');
+    } else {
+      if (opts.collapseSpaces.checked) t = t.replace(/\s+/g,' ');
+      if (opts.trimEdges.checked) t = t.trim();
+    }
+
+    return t;
+  }
+
+  function update(){
+    const before = input.value || '';
+    const after  = process(before);
+    output.value = after;
+    inCount.textContent  = before.length + ' chars';
+    outCount.textContent = after.length;
+    removedCount.textContent = Math.max(0, before.length - after.length);
+    saveState();
+  }
+
+  // Events – live processing
+  input.addEventListener('input', update);
+  optionsWrap.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.addEventListener('change', update));
+  extra.addEventListener('input', update);
+
+  // Buttons (kept)
+  clearBtn.addEventListener('click', () => { input.value=''; update(); input.focus(); });
+  pasteBtn.addEventListener('click', async () => {
+    try{ const txt = await navigator.clipboard.readText(); input.value = txt; update(); }
+    catch{ alert('Clipboard access blocked. Paste manually (Ctrl/Cmd+V).'); }
+  });
+  copyBtn.addEventListener('click', async () => {
+    try{ await navigator.clipboard.writeText(output.value); }
+    catch{ output.select(); document.execCommand('copy'); }
+  });
+  processBtn.addEventListener('click', update); // optional, still available
+
+  // Select / Deselect all
+  selectAllBtn.addEventListener('click', () => {
+    optionsWrap.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = true);
+    update();
+  });
+  deselectAllBtn.addEventListener('click', () => {
+    optionsWrap.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+    update();
+  });
+
+  // Init
+  loadState();
+  update();
+</script>
+</body>
+</html>
